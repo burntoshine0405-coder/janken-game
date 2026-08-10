@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>じゃんけんゲーム | 3本先取でコンピューターと対戦</title>
+<meta name="description" content="ブラウザだけで遊べるじゃんけんゲーム。音声つき・3本先取でコンピューターと対戦できます。">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta property="og:type" content="website">
+<meta property="og:title" content="じゃんけんゲーム">
+<meta property="og:description" content="音声つき・3本先取でコンピューターと対戦できるじゃんけんゲーム。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%8A%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --line:#334155;
+    --txt:#e2e8f0; --sub:#94a3b8;
+    --win:#34d399; --lose:#f87171; --draw:#fbbf24; --accent:#60a5fa;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; padding:16px 12px 40px;
+    background:radial-gradient(1000px 600px at 50% -10%,#1e293b,#0f172a 70%);
+    color:var(--txt);
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",system-ui,sans-serif;
+    min-height:100vh;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+  h1{font-size:1.5rem;text-align:center;margin:4px 0 14px;letter-spacing:.08em;}
+  h1 small{display:block;font-size:.75rem;color:var(--sub);font-weight:normal;margin-top:4px;letter-spacing:.15em;}
+
+  /* スコア */
+  .score{
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:10px 14px;margin-bottom:14px;
+  }
+  .score .name{font-size:.78rem;color:var(--sub);text-align:center;}
+  .score .pt{font-size:2rem;font-weight:bold;text-align:center;line-height:1.1;}
+  .score .vs{font-size:.8rem;color:var(--sub);padding:0 10px;}
+  .stars{font-size:.85rem;text-align:center;letter-spacing:3px;color:var(--accent);height:1.2em;}
+
+  /* 対戦エリア */
+  .field{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:14px 10px;margin-bottom:12px;
+  }
+  .side{text-align:center;}
+  .side .label{font-size:.8rem;color:var(--sub);margin-bottom:6px;}
+  .hand{
+    width:100%;max-width:150px;aspect-ratio:1/1;margin:0 auto;
+    background:#0b1220;border:1px solid var(--line);border-radius:14px;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+  }
+  .hand svg{width:82%;height:82%;}
+  .hand .q{font-size:3rem;color:#475569;}
+  .handname{margin-top:6px;font-size:.95rem;font-weight:bold;min-height:1.4em;}
+  .shake{animation:shake .28s ease-in-out 3;}
+  @keyframes shake{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px) rotate(-6deg)}}
+  .pop{animation:pop .3s ease-out;}
+  @keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+
+  /* メッセージ */
+  .call{
+    text-align:center;font-size:2rem;font-weight:bold;letter-spacing:.12em;
+    min-height:2.6rem;margin:2px 0 4px;
+  }
+  .result{
+    text-align:center;font-size:1.6rem;font-weight:bold;min-height:2.1rem;margin-bottom:14px;
+  }
+  .r-win{color:var(--win);} .r-lose{color:var(--lose);} .r-draw{color:var(--draw);}
+
+  /* ボタン */
+  .btns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;}
+  button{
+    font-family:inherit;font-size:1.05rem;font-weight:bold;color:var(--txt);
+    background:#273449;border:1px solid var(--line);border-radius:14px;
+    padding:14px 6px;cursor:pointer;transition:transform .08s,background .15s,opacity .15s;
+  }
+  button .ico{display:block;font-size:1.7rem;margin-bottom:2px;}
+  button:not(:disabled):active{transform:scale(.95);background:#33445f;}
+  button:disabled{opacity:.35;cursor:not-allowed;}
+  .hand-btn:not(:disabled){border-color:var(--accent);box-shadow:0 0 0 1px rgba(96,165,250,.25) inset;}
+  .start{width:100%;background:linear-gradient(180deg,#2563eb,#1d4ed8);border-color:#3b82f6;font-size:1.15rem;padding:16px;letter-spacing:.2em;}
+  .start:not(:disabled):active{background:#1d4ed8;}
+  .reset{width:100%;margin-top:10px;background:transparent;border-style:dashed;color:var(--sub);font-size:.9rem;padding:10px;}
+  .voicebar{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;flex-wrap:wrap;}
+  .voicebar button{font-size:.82rem;padding:8px 14px;border-radius:20px;background:#273449;font-weight:normal;}
+  .voicebar select{
+    font-family:inherit;font-size:.82rem;color:var(--sub);background:#273449;
+    border:1px solid var(--line);border-radius:20px;padding:8px 12px;max-width:230px;
+  }
+  .hint{text-align:center;font-size:.8rem;color:var(--sub);margin-top:12px;line-height:1.6;}
+
+  /* 決着オーバーレイ */
+  .over{
+    position:fixed;inset:0;background:rgba(15,23,42,.92);display:none;
+    align-items:center;justify-content:center;padding:24px;z-index:9;
+  }
+  .over.show{display:flex;}
+  .over .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:20px;
+    padding:28px 22px;text-align:center;max-width:340px;width:100%;
+  }
+  .over .big{font-size:2.1rem;font-weight:bold;margin:6px 0 4px;}
+  .over .sub{color:var(--sub);font-size:.95rem;margin-bottom:18px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>じゃんけんゲーム<small>3本先取 ─ さきに3勝したほうが勝ち</small></h1>
+
+  <div class="score">
+    <div>
+      <div class="name">あなた</div>
+      <div class="pt" id="pYou">0</div>
+      <div class="stars" id="sYou"></div>
+    </div>
+    <div class="vs">VS</div>
+    <div>
+      <div class="name">コンピューター</div>
+      <div class="pt" id="pCom">0</div>
+      <div class="stars" id="sCom"></div>
+    </div>
+  </div>
+
+  <div class="field">
+    <div class="side">
+      <div class="label">コンピューター</div>
+      <div class="hand" id="hCom"><span class="q">？</span></div>
+      <div class="handname" id="nCom">─</div>
+    </div>
+    <div class="side">
+      <div class="label">あなた</div>
+      <div class="hand" id="hYou"><span class="q">？</span></div>
+      <div class="handname" id="nYou">─</div>
+    </div>
+  </div>
+
+  <div class="call" id="call">スタートを押してね</div>
+  <div class="result" id="result"></div>
+
+  <div class="btns">
+    <button class="hand-btn" id="bGu"   disabled><span class="ico">✊</span>グー</button>
+    <button class="hand-btn" id="bCho"  disabled><span class="ico">✌️</span>チョキ</button>
+    <button class="hand-btn" id="bPa"   disabled><span class="ico">✋</span>パー</button>
+  </div>
+  <button class="start" id="bStart">スタート</button>
+  <button class="reset" id="bReset">最初からやり直す</button>
+
+  <div class="voicebar">
+    <button id="soundBtn">🔊 声オン</button>
+    <select id="voiceSel" style="display:none"></select>
+  </div>
+
+  <p class="hint">「スタート」→「じゃんけん」の声のあと、<br>「ポン！」のタイミングで手を選んでタップ！<br>あいこのときは勝負がつくまでくり返します。</p>
+</div>
+
+<div class="over" id="over">
+  <div class="card">
+    <div style="font-size:3rem" id="ovIcon">🎉</div>
+    <div class="big" id="ovBig"></div>
+    <div class="sub" id="ovSub"></div>
+    <button class="start" id="ovAgain">もう一度あそぶ</button>
+  </div>
+</div>
+
+<script>
+/* ===== イラスト（インラインSVG） ===== */
+const ART = {
+  gu: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="62" cy="104" rx="34" ry="7" fill="#000" opacity=".35"/>
+    <path d="M18 74 C12 54 26 32 48 25 C68 19 96 25 105 45 C114 66 104 90 82 98 C58 107 26 95 18 74 Z"
+          fill="#8d867e" stroke="#4b4642" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M24 70 C22 54 34 38 50 32 C60 28 72 28 80 32 C64 34 44 46 38 62 C34 72 30 76 24 70 Z"
+          fill="#b3aca3" opacity=".85"/>
+    <ellipse cx="80" cy="76" rx="14" ry="8" fill="#6b645d" opacity=".55" transform="rotate(-18 80 76)"/>
+    <ellipse cx="47" cy="43" rx="9" ry="5" fill="#d6d1c8" opacity=".8" transform="rotate(-22 47 43)"/>
+  </svg>`,
+  choki: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="60" cy="110" rx="30" ry="6" fill="#000" opacity=".3"/>
+    <path d="M32 92 L78 22" stroke="#4b5563" stroke-width="14" stroke-linecap="round"/>
+    <path d="M32 92 L78 22" stroke="#e5edf5" stroke-width="9" stroke-linecap="round"/>
+    <path d="M88 92 L42 22" stroke="#4b5563" stroke-width="14" stroke-linecap="round"/>
+    <path d="M88 92 L42 22" stroke="#cbd5e1" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="34" cy="97" r="13" fill="none" stroke="#dc4b3e" stroke-width="9"/>
+    <circle cx="86" cy="97" r="13" fill="none" stroke="#dc4b3e" stroke-width="9"/>
+    <circle cx="60" cy="63" r="6" fill="#94a3b8" stroke="#475569" stroke-width="2.5"/>
+  </svg>`,
+  pa: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="62" cy="110" rx="32" ry="6" fill="#000" opacity=".3"/>
+    <path d="M26 14 H74 L98 38 V106 H26 Z" fill="#ffffff" stroke="#94a3b8" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M74 14 V38 H98" fill="#dbe3ec" stroke="#94a3b8" stroke-width="3.5" stroke-linejoin="round"/>
+    <g stroke="#c2ccd8" stroke-width="4.5" stroke-linecap="round">
+      <path d="M38 56 H84"/><path d="M38 70 H84"/><path d="M38 84 H66"/>
+    </g>
+  </svg>`
+};
+const NAME = {gu:"グー", choki:"チョキ", pa:"パー"};
+const HANDS = ["gu","choki","pa"];
+
+/* ===== 音声（友達っぽくしゃべる） ===== */
+let voiceJa = null, jaVoices = [], soundOn = true;
+
+/* 自然な日本語ボイスを優先して選ぶ */
+const GOOD = ["google 日本語","google japanese","nanami","ayumi","natural","online","kyoko","o-ren","otoya","hattori","sayaka","mizuki"];
+function scoreVoice(v){
+  const n = (v.name||"").toLowerCase();
+  let s = 0;
+  GOOD.forEach((k,i)=>{ if(n.includes(k)) s += (GOOD.length - i) * 10; });
+  if(v.localService === false) s += 25;   /* クラウド系はだいたい自然 */
+  return s;
+}
+function pickVoice(){
+  if(!("speechSynthesis" in window)) return;
+  jaVoices = speechSynthesis.getVoices().filter(v=>(v.lang||"").toLowerCase().startsWith("ja"));
+  jaVoices.sort((a,b)=>scoreVoice(b)-scoreVoice(a));
+  voiceJa = jaVoices[0] || null;
+  const sel = document.getElementById("voiceSel");
+  if(sel && jaVoices.length){
+    sel.innerHTML = jaVoices.map((v,i)=>`<option value="${i}">${v.name}</option>`).join("");
+    sel.style.display = "";
+  }
+}
+if("speechSynthesis" in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+/* ゆらぎを入れて棒読みっぽさを消す */
+const rnd = (a,b)=>a+Math.random()*(b-a);
+function say(text, opt){
+  opt = opt || {};
+  try{
+    if(!soundOn || !("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang  = "ja-JP";
+    u.rate  = (opt.rate  || 1.0) * rnd(0.96, 1.06);   /* テンポを毎回ちょっと変える */
+    u.pitch = (opt.pitch || 1.15) * rnd(0.97, 1.05);  /* 高めで明るい声に */
+    u.volume = 1;
+    if(voiceJa) u.voice = voiceJa;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+/* ためて言う（「じゃーんけーん…」みたいな抑揚） */
+function sayLines(lines){
+  if(!soundOn || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  lines.forEach((l,i)=>{
+    const u = new SpeechSynthesisUtterance(l.t);
+    u.lang="ja-JP";
+    u.rate = (l.rate||1) * rnd(0.97,1.04);
+    u.pitch= (l.pitch||1.15) * rnd(0.98,1.04);
+    if(voiceJa) u.voice = voiceJa;
+    speechSynthesis.speak(u);
+  });
+}
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+/* 友達みたいなセリフ集 */
+const TALK = {
+  start : ["いくよー","よし、いこっ","じゃ、いくね","おっけー、いくよ"],
+  win   : ["やった、キミの勝ちー！","うわー、やられた！","つよっ！負けたわ","えー、勝つのはやっ","くやしー！やるじゃん"],
+  lose  : ["よっしゃ、もらった！","へへっ、勝っちゃった","ごめんね、いただき！","おー、こっちの勝ちー"],
+  draw  : ["おー、かぶった","えっ、いっしょじゃん","わ、おなじ！","うそっ、まただ"],
+  aiko  : ["もういっかい！","つぎこそ！","まだまだー","いくよ、つぎ！"],
+  matchW: ["キミの勝ちー！つよいなあ、また遊ぼ","まいったまいった、キミの勝ち。おめでとー"],
+  matchL: ["やったー、ぼくの勝ち！つぎはがんばってね","ふふーん、勝っちゃった。もう一回やる？"]
+};
+/* 音声が使えない環境用のバックアップ効果音 */
+let actx = null;
+function beep(freq, dur){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state === "suspended") actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type="sine"; o.frequency.value=freq;
+    g.gain.setValueAtTime(.001, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.18, actx.currentTime+.02);
+    g.gain.exponentialRampToValueAtTime(.001, actx.currentTime+dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime+dur+.02);
+  }catch(e){}
+}
+
+/* ===== 要素 ===== */
+const $ = id => document.getElementById(id);
+const elCall=$("call"), elRes=$("result");
+const hCom=$("hCom"), hYou=$("hYou"), nCom=$("nCom"), nYou=$("nYou");
+const bGu=$("bGu"), bCho=$("bCho"), bPa=$("bPa"), bStart=$("bStart"), bReset=$("bReset");
+const WIN_POINT = 3;
+
+let you=0, com=0, phase="idle", comHand=null, timers=[];
+
+function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
+function later(fn, ms){ timers.push(setTimeout(fn, ms)); }
+function setHands(en){ [bGu,bCho,bPa].forEach(b=>b.disabled=!en); }
+function showHand(box, nameEl, key, anim){
+  if(key){ box.innerHTML = ART[key]; nameEl.textContent = NAME[key]; }
+  else   { box.innerHTML = '<span class="q">？</span>'; nameEl.textContent = "─"; }
+  box.classList.remove("pop","shake");
+  void box.offsetWidth;
+  if(anim) box.classList.add(anim);
+}
+function drawScore(){
+  $("pYou").textContent = you; $("pCom").textContent = com;
+  $("sYou").textContent = "★".repeat(you) + "☆".repeat(WIN_POINT-you);
+  $("sCom").textContent = "★".repeat(com) + "☆".repeat(WIN_POINT-com);
+}
+
+/* ===== 進行 ===== */
+function startRound(){
+  clearTimers();
+  phase="call"; setHands(false); bStart.disabled=true;
+  elRes.textContent=""; elRes.className="result";
+  showHand(hCom,nCom,null); showHand(hYou,nYou,null);
+  elCall.textContent = "じゃ ん け ん …";
+  sayLines([{t:"じゃーんけーん", rate:.82, pitch:1.2}]);
+  beep(660,.12);
+  hCom.classList.add("shake");
+  later(pon, 1500);
+}
+function aiko(){
+  phase="call"; setHands(false);
+  showHand(hCom,nCom,null); showHand(hYou,nYou,null);
+  elCall.textContent = "あ い こ で …";
+  sayLines([{t:"あーいこーでー", rate:.82, pitch:1.2}]);
+  beep(660,.12);
+  hCom.classList.add("shake");
+  later(pon, 1400);
+}
+function pon(){
+  phase="pon";
+  comHand = HANDS[Math.floor(Math.random()*HANDS.length)];
+  elCall.textContent = "ポン！";
+  say("ぽんっ！", {rate:1.2, pitch:1.35}); beep(880,.15);
+  hCom.classList.remove("shake");
+  setHands(true);
+}
+function play(myHand){
+  if(phase!=="pon") return;
+  phase="judge"; setHands(false);
+  showHand(hYou,nYou,myHand,"pop");
+  showHand(hCom,nCom,comHand,"pop");
+
+  const beats = {gu:"choki", choki:"pa", pa:"gu"};
+  let r;
+  if(myHand===comHand) r="draw";
+  else if(beats[myHand]===comHand) r="win";
+  else r="lose";
+
+  if(r==="win"){
+    you++; drawScore();
+    elRes.textContent="勝ち"; elRes.className="result r-win";
+    later(()=>say(pick(TALK.win), {rate:1.06, pitch:1.25}), 320); beep(1046,.18);
+  }else if(r==="lose"){
+    com++; drawScore();
+    elRes.textContent="負け"; elRes.className="result r-lose";
+    later(()=>say(pick(TALK.lose), {rate:1.02, pitch:1.15}), 320); beep(392,.25);
+  }else{
+    elRes.textContent="引き分け"; elRes.className="result r-draw";
+    later(()=>say(pick(TALK.draw), {rate:1.05, pitch:1.25}), 300); beep(520,.14);
+    elCall.textContent="ドロー！もう一回！";
+    later(aiko, 1900);      /* 引き分けは勝負がつくまでくり返す */
+    return;
+  }
+
+  if(you>=WIN_POINT || com>=WIN_POINT){ later(finish, 900); }
+  else{
+    elCall.textContent = "つぎの勝負へ！（" + you + " - " + com + "）";
+    bStart.disabled=false;
+  }
+}
+function finish(){
+  phase="over";
+  const winYou = you>=WIN_POINT;
+  $("ovIcon").textContent = winYou ? "🎉" : "😢";
+  $("ovBig").textContent  = winYou ? "あなたの勝ち！" : "コンピューターの勝ち";
+  $("ovSub").textContent  = "最終スコア　あなた " + you + " － " + com + " コンピューター";
+  $("over").classList.add("show");
+  say(pick(winYou ? TALK.matchW : TALK.matchL), {rate:1.02, pitch:1.2});
+}
+function resetAll(){
+  clearTimers();
+  you=0; com=0; phase="idle"; comHand=null;
+  drawScore(); setHands(false); bStart.disabled=false;
+  elCall.textContent="スタートを押してね";
+  elRes.textContent=""; elRes.className="result";
+  showHand(hCom,nCom,null); showHand(hYou,nYou,null);
+  $("over").classList.remove("show");
+}
+
+bStart.onclick = ()=>{
+  beep(700,.05);
+  bStart.disabled = true; setHands(false);
+  elCall.textContent = "……";
+  say(pick(TALK.start), {rate:1.08, pitch:1.28});   /* まず一言かけてから */
+  later(startRound, 1000);
+};
+
+/* 音声まわりのUI */
+$("soundBtn").onclick = ()=>{
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "🔊 声オン" : "🔇 声オフ";
+  if(!soundOn && "speechSynthesis" in window) speechSynthesis.cancel();
+  else say("こんな感じ！よろしくね", {rate:1.05, pitch:1.25});
+};
+$("voiceSel").onchange = e=>{
+  voiceJa = jaVoices[e.target.value] || voiceJa;
+  say("この声でいく？", {rate:1.05, pitch:1.25});
+};
+bGu.onclick  = ()=>play("gu");
+bCho.onclick = ()=>play("choki");
+bPa.onclick  = ()=>play("pa");
+bReset.onclick = resetAll;
+$("ovAgain").onclick = resetAll;
+document.addEventListener("keydown", e=>{
+  if(e.key==="1") bGu.click(); if(e.key==="2") bCho.click();
+  if(e.key==="3") bPa.click(); if(e.key===" "){ e.preventDefault(); if(!bStart.disabled) bStart.click(); }
+});
+resetAll();
+</script>
+</body>
+</html>
